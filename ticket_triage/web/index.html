@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>售后工单审核台</title>
+  <style>
+    :root {
+      --bg: #f5f2ec;
+      --panel: #ffffff;
+      --ink: #1d232b;
+      --muted: #737b86;
+      --line: #e8e2d9;
+      --line-strong: #d6cec3;
+      --accent: #e5622e;
+      --accent-dark: #c44c1f;
+      --accent-soft: #fff1e8;
+      --ok: #23845a;
+      --ok-soft: #e9f7ef;
+      --blue: #2d6db5;
+      --blue-soft: #eaf2fc;
+      --amber: #a96500;
+      --amber-soft: #fff5dc;
+      --red: #b23b3b;
+      --red-soft: #fdeeee;
+      --shadow: 0 8px 24px rgba(40, 32, 22, 0.06);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
+
+    .topbar {
+      background: #171b21;
+      color: #fff;
+      padding: 13px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex: 0 0 auto;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 18px;
+      box-shadow: 0 4px 12px rgba(229, 98, 46, 0.35);
+      flex: 0 0 auto;
+    }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.02em; }
+    .brand p { margin: 1px 0 0; color: #9fa8b5; font-size: 12px; }
+    .top-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+    .reviewer { display: flex; align-items: center; gap: 8px; color: #c9d0da; font-size: 13px; white-space: nowrap; }
+    .reviewer input {
+      width: 136px; background: #242a32; color: #fff;
+      border: 1px solid #3a424d; border-radius: 8px; padding: 7px 10px;
+      outline: none;
+    }
+    .reviewer input:focus { border-color: var(--accent); }
+    .reviewer input::placeholder { color: #7e8794; }
+    .btn {
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 8px 15px;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease, opacity 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background: #faf7f2; border-color: #bfb5a8; }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn.primary {
+      background: var(--accent); border-color: var(--accent); color: #fff;
+      box-shadow: 0 4px 12px rgba(229, 98, 46, 0.22);
+    }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
+    .btn.primary:disabled { opacity: 0.45; box-shadow: none; }
+    .btn.danger { color: var(--red); border-color: #e5b8b8; background: #fff; }
+    .btn.danger:hover:not(:disabled) { background: var(--red-soft); border-color: #d89c9c; }
+    .btn.ghost { background: transparent; }
+    .btn:focus-visible, .ticket-card:focus-visible, .filter-btn:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      padding: 16px 24px 0;
+      flex: 0 0 auto;
+    }
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: var(--shadow);
+    }
+    .stat-label { color: var(--muted); font-size: 12px; }
+    .stat-number { font-size: 22px; font-weight: 700; line-height: 1; }
+    .stat.pending .stat-number { color: var(--amber); }
+    .stat.confirmed .stat-number { color: var(--ok); }
+    .stat.modified .stat-number { color: var(--blue); }
+    .stat.rejected .stat-number { color: var(--red); }
+
+    .layout {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr);
+      gap: 16px;
+      padding: 16px 24px 20px;
+    }
+
+    .list-panel, .detail-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      min-height: 0;
+      overflow: hidden;
+    }
+    .list-panel { display: flex; flex-direction: column; }
+    .panel-head {
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--line);
+      flex: 0 0 auto;
+    }
+    .panel-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .panel-title { margin: 0; font-size: 14px; font-weight: 700; }
+    .backend-note {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .backend-note.demo { color: #9a5a00; background: var(--amber-soft); border: 1px solid #f0dfb7; border-radius: 8px; padding: 6px 8px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .filter-btn {
+      border: 1px solid var(--line);
+      background: #fbfaf8;
+      color: #5d6570;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .filter-btn:hover { border-color: #cfc5b7; }
+    .filter-btn.active { background: var(--accent-soft); border-color: #f1bda2; color: var(--accent-dark); font-weight: 600; }
+    .filter-count { font-variant-numeric: tabular-nums; opacity: 0.8; }
+    .ticket-list { overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; }
+    .list-empty { padding: 24px 16px; color: var(--muted); text-align: center; font-size: 13px; }
+    .ticket-card {
+      width: 100%;
+      text-align: left;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .ticket-card:hover { border-color: #cfc4b6; background: #fffcf8; }
+    .ticket-card.selected {
+      border-color: var(--accent);
+      background: #fff7f1;
+      box-shadow: 0 0 0 2px rgba(229, 98, 46, 0.12);
+    }
+    .ticket-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ticket-id { font-weight: 700; font-size: 13px; overflow-wrap: anywhere; }
+    .ticket-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag {
+      display: inline-flex; align-items: center;
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 11px;
+      line-height: 1.6;
+      background: #f4f1ec;
+      color: #5e6671;
+      border: 1px solid #e6e0d7;
+    }
+    .tag.high { background: var(--red-soft); border-color: #f0caca; color: var(--red); }
+    .tag.mid { background: var(--amber-soft); border-color: #f0dfb7; color: var(--amber); }
+    .tag.low { background: var(--ok-soft); border-color: #c8e4d4; color: var(--ok); }
+    .tag.flag-tag { background: #fff8e8; border-color: #eeddb4; color: #8a5b00; }
+    .ticket-excerpt {
+      margin: 0; color: #6b7380; font-size: 12px; line-height: 1.45;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+    .badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .badge.pending { background: var(--amber-soft); color: var(--amber); border-color: #eddaa9; }
+    .badge.confirmed { background: var(--ok-soft); color: var(--ok); border-color: #c3e0d0; }
+    .badge.modified { background: var(--blue-soft); color: var(--blue); border-color: #c3d9f3; }
+    .badge.rejected { background: #f1f1f1; color: #777; border-color: #dedede; }
+
+    .detail-panel { display: flex; flex-direction: column; }
+    .empty-detail {
+      height: 100%; display: flex; align-items: center; justify-content: center;
+      color: var(--muted); text-align: center; padding: 30px;
+    }
+    .detail-content { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+    .detail-scroll { overflow-y: auto; padding: 18px 20px 14px; flex: 1 1 auto; }
+    .detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+    .detail-title { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+    .detail-meta { color: var(--muted); font-size: 12px; margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+    .message-block {
+      background: #fbf8f2;
+      border: 1px solid #ece4d8;
+      border-radius: 10px;
+      padding: 11px 13px;
+      margin-bottom: 12px;
+    }
+    .block-label { font-size: 12px; color: var(--muted); margin: 0 0 4px; font-weight: 600; }
+    .message-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+    .error-banner {
+      background: var(--red-soft); border: 1px solid #efc4c4; color: #8e2f2f;
+      border-radius: 9px; padding: 8px 10px; margin-bottom: 12px; font-size: 13px; overflow-wrap: anywhere;
+    }
+    .flags-section { margin-bottom: 14px; }
+    .flags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .flag-chip {
+      background: #fff7e3; border: 1px solid #efdfb8; color: #835700;
+      border-radius: 7px; padding: 3px 8px; font-size: 12px; overflow-wrap: anywhere;
+    }
+    .flag-ok { color: var(--ok); font-size: 13px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+    .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 12px; color: #5f6773; font-weight: 600; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .field textarea { resize: vertical; min-height: 72px; line-height: 1.55; }
+    .field textarea.reply { min-height: 126px; }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(229, 98, 46, 0.10);
+    }
+    .field input:disabled, .field select:disabled, .field textarea:disabled { background: #f6f4f0; opacity: 0.85; }
+    .review-meta { margin-top: 12px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .detail-actions {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 20px;
+      border-top: 1px solid var(--line);
+      background: #fffdfa;
+    }
+    .detail-actions .spacer { flex: 1 1 auto; }
+    .dirty-badge { color: var(--amber); font-size: 12px; font-weight: 600; }
+    .actions-hint { color: var(--muted); font-size: 12px; }
+
+    .toast {
+      position: fixed;
+      right: 20px; bottom: 20px;
+      max-width: min(520px, calc(100vw - 40px));
+      background: #1c222a;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.22);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { background: #8f2f2f; }
+    .toast.success { background: #1f6c4a; }
+
+    @media (max-width: 980px) {
+      body { height: auto; min-height: 100vh; overflow: auto; }
+      .layout { grid-template-columns: 1fr; min-height: 0; }
+      .list-panel { max-height: 42vh; }
+      .detail-panel { min-height: 70vh; }
+      .stats { grid-template-columns: repeat(5, minmax(70px, 1fr)); overflow-x: auto; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .top-actions { width: 100%; justify-content: space-between; }
+    }
+    @media (max-width: 620px) {
+      .stats { grid-template-columns: repeat(2, 1fr); padding: 12px 12px 0; }
+      .layout { padding: 12px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .topbar { padding: 12px; }
+      .detail-scroll { padding: 14px; }
+      .detail-actions { padding: 10px 14px; }
+      .reviewer { width: 100%; }
+      .reviewer input { flex: 1 1 auto; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">审</div>
+      <div>
+        <h1>售后工单审核台</h1>
+        <p>AI 生成草稿 · 人工确认 · 不自动发送</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <label class="reviewer">审核人
+        <input id="reviewerName" type="text" maxlength="80" placeholder="输入你的名字" autocomplete="off">
+      </label>
+      <button id="exportBtn" type="button" class="btn primary" disabled>导出 Excel</button>
+    </div>
+  </header>
+
+  <section class="stats" aria-label="审核进度">
+    <div class="stat"><span class="stat-label">全部工单</span><span class="stat-number" id="statTotal">0</span></div>
+    <div class="stat pending"><span class="stat-label">待审核</span><span class="stat-number" id="statPending">0</span></div>
+    <div class="stat confirmed"><span class="stat-label">已确认</span><span class="stat-number" id="statConfirmed">0</span></div>
+    <div class="stat modified"><span class="stat-label">已修改</span><span class="stat-number" id="statModified">0</span></div>
+    <div class="stat rejected"><span class="stat-label">已退回</span><span class="stat-number" id="statRejected">0</span></div>
+  </section>
+
+  <main class="layout">
+    <aside class="list-panel">
+      <div class="panel-head">
+        <div class="panel-title-row"><h2 class="panel-title">工单列表</h2></div>
+        <div id="backendNote" class="backend-note">正在加载…</div>
+        <div class="filters" id="filters">
+          <button type="button" class="filter-btn" data-filter="all">全部 <span class="filter-count">0</span></button>
+          <button type="button" class="filter-btn" data-filter="待审核">待审核 <span class="filter-count">0</span></button>
+          <button type="button" class="filter-btn" data-filter="已确认">已确认 <span class="filter-count">0</span></button>
+          <button type="button" class="filter-btn" data-filter="已修改">已修改 <span class="filter-count">0</span></button>
+          <button type="button" class="filter-btn" data-filter="已退回">已退回 <span class="filter-count">0</span></button>
+        </div>
+      </div>
+      <div id="ticketList" class="ticket-list"></div>
+      <div id="listEmpty" class="list-empty" hidden>暂无符合条件的工单</div>
+    </aside>
+
+    <section class="detail-panel" aria-label="工单审核">
+      <div id="detailEmpty" class="empty-detail">正在加载工单…</div>
+      <div id="detailContent" class="detail-content" hidden>
+        <div class="detail-scroll">
+          <div class="detail-head">
+            <div>
+              <h2 class="detail-title" id="detailTicketId"></h2>
+              <div class="detail-meta">
+                <span id="detailChannel"></span>
+                <span id="detailProvidedOrder"></span>
+                <span id="detailConfidence"></span>
+              </div>
+            </div>
+            <span id="detailStatus" class="badge pending">待审核</span>
+          </div>
+
+          <div class="message-block">
+            <p class="block-label">用户原始消息</p>
+            <p class="message-text" id="detailMessage"></p>
+          </div>
+
+          <div id="detailError" class="error-banner" hidden></div>
+
+          <div class="flags-section">
+            <p class="block-label">需核对提示</p>
+            <div id="detailFlags" class="flags"></div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="fieldCategory">问题分类</label>
+              <select id="fieldCategory"></select>
+            </div>
+            <div class="field">
+              <label for="fieldPriority">优先级</label>
+              <select id="fieldPriority"></select>
+            </div>
+            <div class="field">
+              <label for="fieldAction">用户诉求</label>
+              <select id="fieldAction"></select>
+            </div>
+            <div class="field">
+              <label for="fieldOrderId">订单号</label>
+              <input id="fieldOrderId" type="text" maxlength="80" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="fieldProduct">商品（不确定时留空）</label>
+              <input id="fieldProduct" type="text" maxlength="100" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="fieldIssueSummary">问题摘要</label>
+              <textarea id="fieldIssueSummary" maxlength="240"></textarea>
+            </div>
+            <div class="field full">
+              <label for="fieldReplyDraft">回复草稿（只作为草稿，不会自动发送）</label>
+              <textarea id="fieldReplyDraft" class="reply" maxlength="600"></textarea>
+            </div>
+            <div class="field full">
+              <label for="fieldNote">审核备注（可选）</label>
+              <textarea id="fieldNote" maxlength="500"></textarea>
+            </div>
+          </div>
+          <div class="review-meta" id="reviewMeta"></div>
+        </div>
+        <div class="detail-actions">
+          <button id="btnApprove" type="button" class="btn primary">保存并确认</button>
+          <button id="btnReject" type="button" class="btn danger">退回 / 不回复</button>
+          <span id="dirtyBadge" class="dirty-badge" hidden>有未保存修改</span>
+          <span class="spacer"></span>
+          <span class="actions-hint">修改后保存会自动标记为“已修改”</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const REVIEW_TOKEN = "__REVIEW_TOKEN__";
+    const STATE = {
+      loading: true,
+      exporting: false,
+      saving: false,
+      meta: {},
+      schema: { categories: [], priorities: [], actions: [] },
+      items: [],
+      progress: { total: 0, pending: 0, confirmed: 0, modified: 0, rejected: 0, approved_total: 0 },
+      selectedId: null,
+      filter: "all",
+      dirty: false
+    };
+    let toastTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+    const els = {
+      reviewer: $("reviewerName"), exportBtn: $("exportBtn"), backendNote: $("backendNote"),
+      statTotal: $("statTotal"), statPending: $("statPending"), statConfirmed: $("statConfirmed"),
+      statModified: $("statModified"), statRejected: $("statRejected"),
+      ticketList: $("ticketList"), listEmpty: $("listEmpty"),
+      detailEmpty: $("detailEmpty"), detailContent: $("detailContent"),
+      detailTicketId: $("detailTicketId"), detailStatus: $("detailStatus"),
+      detailChannel: $("detailChannel"), detailProvidedOrder: $("detailProvidedOrder"),
+      detailConfidence: $("detailConfidence"), detailMessage: $("detailMessage"),
+      detailError: $("detailError"), detailFlags: $("detailFlags"),
+      fieldCategory: $("fieldCategory"), fieldPriority: $("fieldPriority"), fieldAction: $("fieldAction"),
+      fieldOrderId: $("fieldOrderId"), fieldProduct: $("fieldProduct"),
+      fieldIssueSummary: $("fieldIssueSummary"), fieldReplyDraft: $("fieldReplyDraft"),
+      fieldNote: $("fieldNote"), reviewMeta: $("reviewMeta"),
+      btnApprove: $("btnApprove"), btnReject: $("btnReject"),
+      dirtyBadge: $("dirtyBadge"), toast: $("toast")
+    };
+    const EDITABLE = [
+      ["fieldCategory", "category"], ["fieldPriority", "priority"], ["fieldAction", "requested_action"],
+      ["fieldOrderId", "order_id"], ["fieldProduct", "product"], ["fieldIssueSummary", "issue_summary"],
+      ["fieldReplyDraft", "reply_draft"]
+    ];
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function showToast(message, kind) {
+      els.toast.textContent = message;
+      els.toast.className = "toast show" + (kind ? " " + kind : "");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { els.toast.className = "toast"; }, 4200);
+    }
+
+    async function api(path, options) {
+      options = options || {};
+      const headers = Object.assign({ "X-Review-Token": REVIEW_TOKEN }, options.headers || {});
+      let body;
+      if (options.body !== undefined) {
+        headers["Content-Type"] = "application/json";
+        body = JSON.stringify(options.body);
+      }
+      const response = await fetch(path, { method: options.method || "GET", headers, body });
+      const text = await response.text();
+      let data = {};
+      if (text) {
+        try { data = JSON.parse(text); } catch (err) { data = {}; }
+      }
+      if (!response.ok) {
+        throw new Error((data && data.error) ? data.error : ("请求失败（HTTP " + response.status + "）"));
+      }
+      return data;
+    }
+
+    function statusKey(status) {
+      if (status === "已确认") return "confirmed";
+      if (status === "已修改") return "modified";
+      if (status === "已退回") return "rejected";
+      return "pending";
+    }
+
+    function priorityKey(priority) {
+      if (priority === "高") return "high";
+      if (priority === "中") return "mid";
+      return "low";
+    }
+
+    function setStatusBadge(node, status) {
+      node.className = "badge " + statusKey(status);
+      node.textContent = status || "待审核";
+    }
+
+    function statusBadge(status) {
+      const node = el("span", "badge " + statusKey(status), status || "待审核");
+      return node;
+    }
+
+    function currentItem() {
+      return STATE.items.find(item => item.ticket && item.ticket.ticket_id === STATE.selectedId) || null;
+    }
+
+    function effectiveFields(item) {
+      const analysis = item.analysis || {};
+      const fields = {
+        category: analysis.category || "其他",
+        priority: analysis.priority || "中",
+        order_id: analysis.order_id || "",
+        product: analysis.product || "",
+        issue_summary: analysis.issue_summary || "",
+        requested_action: analysis.requested_action || "无法判断",
+        reply_draft: item.reply_draft || ""
+      };
+      const finalFields = item.review && item.review.final;
+      if (finalFields && typeof finalFields === "object") {
+        Object.keys(fields).forEach(key => {
+          if (Object.prototype.hasOwnProperty.call(finalFields, key)) fields[key] = finalFields[key];
+        });
+      }
+      return fields;
+    }
+
+    function populateSelects() {
+      const pairs = [
+        [els.fieldCategory, STATE.schema.categories || []],
+        [els.fieldPriority, STATE.schema.priorities || []],
+        [els.fieldAction, STATE.schema.actions || []]
+      ];
+      pairs.forEach(([select, values]) => {
+        select.replaceChildren();
+        values.forEach(value => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = value;
+          select.appendChild(option);
+        });
+      });
+    }
+
+    function filteredItems() {
+      if (STATE.filter === "all") return STATE.items;
+      return STATE.items.filter(item => (item.review && item.review.status) === STATE.filter);
+    }
+
+    function renderList() {
+      els.ticketList.replaceChildren();
+      const items = filteredItems();
+      els.listEmpty.hidden = items.length !== 0;
+      if (!items.length) {
+        els.listEmpty.textContent = STATE.items.length ? "当前筛选条件下没有工单" : "队列为空";
+        return;
+      }
+      items.forEach(item => {
+        const ticket = item.ticket || {};
+        const review = item.review || {};
+        const fields = effectiveFields(item);
+        const card = el("button", "ticket-card" + (ticket.ticket_id === STATE.selectedId ? " selected" : ""));
+        card.type = "button";
+        const top = el("div", "ticket-top");
+        top.append(el("span", "ticket-id", ticket.ticket_id), statusBadge(review.status));
+        const tags = el("div", "ticket-tags");
+        tags.append(el("span", "tag", fields.category));
+        tags.append(el("span", "tag " + priorityKey(fields.priority), fields.priority + "优先级"));
+        if (Array.isArray(item.review_flags) && item.review_flags.length) {
+          tags.append(el("span", "tag flag-tag", "核对 " + item.review_flags.length));
+        }
+        const excerptText = String(ticket.message || "").replace(/\s+/g, " ").trim();
+        const excerpt = el("p", "ticket-excerpt", excerptText.slice(0, 86) + (excerptText.length > 86 ? "…" : ""));
+        card.append(top, tags, excerpt);
+        card.addEventListener("click", () => selectTicket(ticket.ticket_id, true));
+        els.ticketList.appendChild(card);
+      });
+    }
+
+    function renderBackendNote() {
+      const meta = STATE.meta || {};
+      const node = els.backendNote;
+      const provider = meta.provider || "";
+      if (provider === "demo-rules") {
+        node.className = "backend-note demo";
+        node.textContent = "演示模式：关键词规则分析，未调用大模型（不代表 LLM 效果）";
+        return;
+      }
+      const versions = meta.prompt_versions || {};
+      const versionText = Object.keys(versions).map(key => key + "=" + versions[key]).join(" / ");
+      node.className = "backend-note";
+      const parts = [];
+      if (meta.model) parts.push("模型：" + meta.model);
+      if (versionText) parts.push("提示词：" + versionText);
+      node.textContent = parts.join(" · ") || "未记录后端信息";
+    }
+
+    function updateProgressUI() {
+      const p = STATE.progress || {};
+      els.statTotal.textContent = p.total || 0;
+      els.statPending.textContent = p.pending || 0;
+      els.statConfirmed.textContent = p.confirmed || 0;
+      els.statModified.textContent = p.modified || 0;
+      els.statRejected.textContent = p.rejected || 0;
+      const counts = {
+        all: p.total || 0,
+        "待审核": p.pending || 0,
+        "已确认": p.confirmed || 0,
+        "已修改": p.modified || 0,
+        "已退回": p.rejected || 0
+      };
+      document.querySelectorAll(".filter-btn").forEach(button => {
+        const filter = button.getAttribute("data-filter");
+        const countNode = button.querySelector(".filter-count");
+        if (countNode) countNode.textContent = counts[filter] || 0;
+        button.classList.toggle("active", filter === STATE.filter);
+      });
+      updateExportButton();
+    }
+
+    function updateExportButton() {
+      let reason = "";
+      if (STATE.loading) reason = "正在加载工单";
+      else if (STATE.exporting) reason = "正在导出…";
+      else if (!STATE.progress || !STATE.progress.total) reason = "没有可导出的工单";
+      else if (STATE.progress.pending > 0) reason = "还有 " + STATE.progress.pending + " 条待审核";
+      else if (STATE.dirty) reason = "当前工单有未保存修改";
+      els.exportBtn.disabled = Boolean(reason);
+      els.exportBtn.title = reason || "导出人工确认后的 Excel";
+    }
+
+    function updateDirtyUI() {
+      els.dirtyBadge.hidden = !STATE.dirty;
+      updateExportButton();
+    }
+
+    function markDirty() {
+      if (STATE.loading || STATE.saving || !STATE.selectedId) return;
+      STATE.dirty = true;
+      updateDirtyUI();
+    }
+
+    function selectTicket(ticketId, askIfDirty) {
+      if (ticketId === STATE.selectedId) return;
+      if (askIfDirty && STATE.dirty) {
+        if (!window.confirm("当前工单有未保存修改，确定放弃并切换到其他工单？")) return;
+      }
+      STATE.selectedId = ticketId;
+      STATE.dirty = false;
+      renderList();
+      renderDetail();
+      updateDirtyUI();
+    }
+
+    function renderFlags(flags) {
+      els.detailFlags.replaceChildren();
+      if (!Array.isArray(flags) || !flags.length) {
+        els.detailFlags.append(el("span", "flag-ok", "未发现额外风险标记，仍需人工确认后导出。"));
+        return;
+      }
+      flags.forEach(flag => els.detailFlags.append(el("span", "flag-chip", flag)));
+    }
+
+    function renderDetail() {
+      const item = currentItem();
+      if (!item) {
+        els.detailContent.hidden = true;
+        els.detailEmpty.hidden = false;
+        els.detailEmpty.textContent = STATE.items.length ? "从左侧选择一条工单开始审核" : "队列为空";
+        return;
+      }
+      els.detailEmpty.hidden = true;
+      els.detailContent.hidden = false;
+      const ticket = item.ticket || {};
+      const review = item.review || {};
+      const analysis = item.analysis || {};
+      const fields = effectiveFields(item);
+
+      els.detailTicketId.textContent = ticket.ticket_id || "";
+      setStatusBadge(els.detailStatus, review.status || "待审核");
+      els.detailChannel.textContent = "渠道：" + (ticket.channel || "未提供");
+      if (ticket.provided_order_id) {
+        els.detailProvidedOrder.hidden = false;
+        els.detailProvidedOrder.textContent = "输入订单号：" + ticket.provided_order_id;
+      } else {
+        els.detailProvidedOrder.hidden = true;
+        els.detailProvidedOrder.textContent = "";
+      }
+      const confidence = analysis.confidence;
+      els.detailConfidence.textContent = "置信度：" + (typeof confidence === "number" ? confidence.toFixed(2) : "—");
+      els.detailMessage.textContent = ticket.message || "";
+
+      if (item.error) {
+        els.detailError.hidden = false;
+        els.detailError.textContent = "模型调用错误：" + item.error;
+      } else {
+        els.detailError.hidden = true;
+        els.detailError.textContent = "";
+      }
+      renderFlags(item.review_flags);
+
+      els.fieldCategory.value = fields.category;
+      els.fieldPriority.value = fields.priority;
+      els.fieldAction.value = fields.requested_action;
+      els.fieldOrderId.value = fields.order_id || "";
+      els.fieldProduct.value = fields.product || "";
+      els.fieldIssueSummary.value = fields.issue_summary || "";
+      els.fieldReplyDraft.value = fields.reply_draft || "";
+      els.fieldNote.value = review.note || "";
+
+      if (review.reviewed_at) {
+        els.reviewMeta.textContent = "上次审核：" + (review.reviewer || "未填写") + " · " + review.reviewed_at + " · " + (review.status || "");
+      } else {
+        els.reviewMeta.textContent = "尚未人工确认。保存后状态会根据是否修改自动变为“已确认”或“已修改”。";
+      }
+      STATE.dirty = false;
+      updateDirtyUI();
+    }
+
+    function collectFields() {
+      return {
+        category: els.fieldCategory.value,
+        priority: els.fieldPriority.value,
+        order_id: els.fieldOrderId.value.trim(),
+        product: els.fieldProduct.value.trim(),
+        issue_summary: els.fieldIssueSummary.value.trim(),
+        requested_action: els.fieldAction.value,
+        reply_draft: els.fieldReplyDraft.value.trim()
+      };
+    }
+
+    function setSaving(busy) {
+      STATE.saving = busy;
+      els.btnApprove.disabled = busy;
+      els.btnReject.disabled = busy;
+      EDITABLE.forEach(([id]) => { $(id).disabled = busy; });
+      els.fieldNote.disabled = busy;
+    }
+
+    function replaceItem(updatedItem) {
+      const index = STATE.items.findIndex(item => item.ticket && item.ticket.ticket_id === updatedItem.ticket.ticket_id);
+      if (index >= 0) STATE.items[index] = updatedItem;
+    }
+
+    function nextPendingAfter(ticketId) {
+      const index = STATE.items.findIndex(item => item.ticket && item.ticket.ticket_id === ticketId);
+      for (let step = 1; step <= STATE.items.length; step++) {
+        const item = STATE.items[(index + step) % STATE.items.length];
+        if (item && item.review && item.review.status === "待审核") return item;
+      }
+      return null;
+    }
+
+    async function saveReview(decision) {
+      if (STATE.saving) return;
+      const item = currentItem();
+      if (!item) return;
+      const reviewer = els.reviewer.value.trim();
+      if (!reviewer) {
+        showToast("请先填写审核人姓名", "error");
+        els.reviewer.focus();
+        return;
+      }
+      if (decision === "reject" && !window.confirm("确认将此工单标记为“已退回/不回复”？它不会进入人工确认回复表。")) return;
+      const ticketId = item.ticket.ticket_id;
+      const payload = {
+        ticket_id: ticketId,
+        decision: decision,
+        reviewer: reviewer,
+        fields: collectFields(),
+        note: els.fieldNote.value.trim()
+      };
+      setSaving(true);
+      try {
+        const data = await api("/api/review", { method: "POST", body: payload });
+        replaceItem(data.item);
+        STATE.progress = data.progress || STATE.progress;
+        STATE.dirty = false;
+        localStorage.setItem("ticketReviewer", reviewer);
+        if (STATE.progress.pending === 0 && STATE.filter === "待审核") STATE.filter = "all";
+        showToast(decision === "reject" ? "已标记为退回/不回复" : "已保存审核结果", "success");
+        const next = nextPendingAfter(ticketId);
+        if (next) {
+          STATE.selectedId = next.ticket.ticket_id;
+          STATE.dirty = false;
+        }
+        updateProgressUI();
+        renderList();
+        renderDetail();
+      } catch (error) {
+        showToast("保存失败：" + error.message, "error");
+      } finally {
+        setSaving(false);
+        updateDirtyUI();
+      }
+    }
+
+    async function exportWorkbook() {
+      if (STATE.exporting || STATE.dirty) return;
+      const p = STATE.progress || {};
+      if (p.pending > 0) {
+        showToast("还有 " + p.pending + " 条待审核，不能导出", "error");
+        return;
+      }
+      STATE.exporting = true;
+      updateExportButton();
+      try {
+        const exportData = await api("/api/export", { method: "POST", body: {} });
+        const response = await fetch("/api/download", { headers: { "X-Review-Token": REVIEW_TOKEN } });
+        if (!response.ok) {
+          let message = "下载导出文件失败（HTTP " + response.status + "）";
+          try {
+            const errorData = await response.json();
+            if (errorData && errorData.error) message = errorData.error;
+          } catch (err) { /* ignore */ }
+          throw new Error(message);
+        }
+        const blob = await response.blob();
+        const outputPath = (exportData.result && exportData.result.output_path) || "reviewed_tickets.xlsx";
+        const fileName = String(outputPath).split(/[\\/]/).pop() || "reviewed_tickets.xlsx";
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = fileName;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        STATE.progress = exportData.progress || STATE.progress;
+        updateProgressUI();
+        showToast("已导出 " + (exportData.result ? exportData.result.approved_rows : "") + " 条人工确认回复，同时保存了本地文件：" + outputPath, "success");
+      } catch (error) {
+        showToast("导出失败：" + error.message, "error");
+      } finally {
+        STATE.exporting = false;
+        updateExportButton();
+      }
+    }
+
+    async function init() {
+      const savedReviewer = localStorage.getItem("ticketReviewer") || "";
+      els.reviewer.value = savedReviewer;
+      els.reviewer.addEventListener("input", () => {
+        if (els.reviewer.value.trim()) localStorage.setItem("ticketReviewer", els.reviewer.value.trim());
+      });
+      els.exportBtn.addEventListener("click", exportWorkbook);
+      els.btnApprove.addEventListener("click", () => saveReview("approve"));
+      els.btnReject.addEventListener("click", () => saveReview("reject"));
+      EDITABLE.forEach(([id]) => {
+        const element = $(id);
+        const eventName = element.tagName === "SELECT" ? "change" : "input";
+        element.addEventListener(eventName, markDirty);
+      });
+      els.fieldNote.addEventListener("input", markDirty);
+      document.querySelectorAll(".filter-btn").forEach(button => {
+        button.addEventListener("click", () => {
+          STATE.filter = button.getAttribute("data-filter") || "all";
+          updateProgressUI();
+          renderList();
+        });
+      });
+      window.addEventListener("beforeunload", event => {
+        if (STATE.dirty) {
+          event.preventDefault();
+          event.returnValue = "";
+        }
+      });
+
+      try {
+        const data = await api("/api/queue");
+        STATE.meta = data.meta || {};
+        STATE.items = Array.isArray(data.items) ? data.items : [];
+        STATE.progress = data.progress || STATE.progress;
+        STATE.schema = data.schema || STATE.schema;
+        STATE.loading = false;
+        populateSelects();
+        renderBackendNote();
+        STATE.filter = STATE.progress.pending > 0 ? "待审核" : "all";
+        updateProgressUI();
+        const visible = filteredItems();
+        const first = visible.find(item => item.review && item.review.status === "待审核") || visible[0] || STATE.items[0];
+        if (first) STATE.selectedId = first.ticket.ticket_id;
+        renderList();
+        renderDetail();
+      } catch (error) {
+        STATE.loading = false;
+        els.backendNote.textContent = "加载失败";
+        els.detailEmpty.hidden = false;
+        els.detailEmpty.textContent = "无法加载审核队列：" + error.message;
+        showToast("加载失败：" + error.message, "error");
+        updateProgressUI();
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
